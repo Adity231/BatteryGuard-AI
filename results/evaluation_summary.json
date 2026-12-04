@@ -1,0 +1,198 @@
+{
+    "thresholds": {
+        "ecm_only_validation_p99": 0.46452903371773235,
+        "hybrid_validation_p99": 0.1437726083491991,
+        "percentile": 99
+    },
+    "healthy_test_validation": {
+        "threshold": 0.1437726083491991,
+        "total_samples": 7814,
+        "false_alarms": 96,
+        "false_alarm_fraction": 0.012285641156897875,
+        "false_alarm_percentage": 1.2285641156897875
+    },
+    "healthy_model_performance": [
+        {
+            "dataset": "Training",
+            "method": "ECM-only",
+            "samples": 34752,
+            "MAE": 0.04973436574145616,
+            "RMSE": 0.09527589830068553
+        },
+        {
+            "dataset": "Training",
+            "method": "Hybrid",
+            "samples": 34752,
+            "MAE": 0.025383233172857293,
+            "RMSE": 0.03384464802906214
+        },
+        {
+            "dataset": "Validation",
+            "method": "ECM-only",
+            "samples": 7719,
+            "MAE": 0.11242384276332275,
+            "RMSE": 0.1604767727826527
+        },
+        {
+            "dataset": "Validation",
+            "method": "Hybrid",
+            "samples": 7719,
+            "MAE": 0.05329894704209562,
+            "RMSE": 0.061721472238857905
+        },
+        {
+            "dataset": "Test",
+            "method": "ECM-only",
+            "samples": 7814,
+            "MAE": 0.1376172635997715,
+            "RMSE": 0.18300491952719097
+        },
+        {
+            "dataset": "Test",
+            "method": "Hybrid",
+            "samples": 7814,
+            "MAE": 0.0716910943185839,
+            "RMSE": 0.07892855493232394
+        }
+    ],
+    "fault_label_distribution": [
+        {
+            "fault": "isc",
+            "healthy_samples": 17621,
+            "faulty_samples": 32664,
+            "total_samples": 50285
+        },
+        {
+            "fault": "self_discharge",
+            "healthy_samples": 32556,
+            "faulty_samples": 17729,
+            "total_samples": 50285
+        },
+        {
+            "fault": "overvoltage",
+            "healthy_samples": 50234,
+            "faulty_samples": 51,
+            "total_samples": 50285
+        },
+        {
+            "fault": "sensor_glitch",
+            "healthy_samples": 50264,
+            "faulty_samples": 21,
+            "total_samples": 50285
+        }
+    ],
+    "fault_detection_results": {
+        "isc": {
+            "ECM-only": {
+                "threshold": 0.46452903371773235,
+                "precision": 0.9987854629254772,
+                "recall": 0.9818760715160422,
+                "f1_score": 0.9902585874179853,
+                "false_alarm_fraction": 0.0022132682594631406,
+                "true_positive": 32072,
+                "false_positive": 39,
+                "true_negative": 17582,
+                "false_negative": 592,
+                "detection_delay_samples": 153,
+                "detection_delay_seconds": 1434.9839999999967
+            },
+            "Hybrid": {
+                "threshold": 0.1437726083491991,
+                "precision": 0.9984325537080861,
+                "recall": 0.9945505755571883,
+                "f1_score": 0.9964877839296943,
+                "false_alarm_fraction": 0.0028942738777594916,
+                "true_positive": 32486,
+                "false_positive": 51,
+                "true_negative": 17570,
+                "false_negative": 178,
+                "detection_delay_samples": 153,
+                "detection_delay_seconds": 1434.9839999999967
+            }
+        },
+        "self_discharge": {
+            "ECM-only": {
+                "threshold": 0.46452903371773235,
+                "precision": 0.9271523178807947,
+                "recall": 0.03948333239325399,
+                "f1_score": 0.07574118156243237,
+                "false_alarm_fraction": 0.0016893967317852315,
+                "true_positive": 700,
+                "false_positive": 55,
+                "true_negative": 32501,
+                "false_negative": 17029,
+                "detection_delay_samples": 902,
+                "detection_delay_seconds": 8462.217999999993
+            },
+            "Hybrid": {
+                "threshold": 0.1437726083491991,
+                "precision": 0.9911796224548677,
+                "recall": 0.67821084099498,
+                "f1_score": 0.8053583389149364,
+                "false_alarm_fraction": 0.0032866445509276325,
+                "true_positive": 12024,
+                "false_positive": 107,
+                "true_negative": 32449,
+                "false_negative": 5705,
+                "detection_delay_samples": 274,
+                "detection_delay_seconds": 2568.920999999973
+            }
+        },
+        "overvoltage": {
+            "ECM-only": {
+                "threshold": 0.46452903371773235,
+                "precision": 0.0,
+                "recall": 0.0,
+                "f1_score": 0.0,
+                "false_alarm_fraction": 0.007823386550941593,
+                "true_positive": 0,
+                "false_positive": 393,
+                "true_negative": 49841,
+                "false_negative": 51,
+                "detection_delay_samples": null,
+                "detection_delay_seconds": null
+            },
+            "Hybrid": {
+                "threshold": 0.1437726083491991,
+                "precision": 0.1440677966101695,
+                "recall": 1.0,
+                "f1_score": 0.2518518518518518,
+                "false_alarm_fraction": 0.006031771310267946,
+                "true_positive": 51,
+                "false_positive": 303,
+                "true_negative": 49931,
+                "false_negative": 0,
+                "detection_delay_samples": 0,
+                "detection_delay_seconds": 0.0
+            }
+        },
+        "sensor_glitch": {
+            "ECM-only": {
+                "threshold": 0.46452903371773235,
+                "precision": 0.050724637681159424,
+                "recall": 1.0,
+                "f1_score": 0.09655172413793103,
+                "false_alarm_fraction": 0.007818717173324845,
+                "true_positive": 21,
+                "false_positive": 393,
+                "true_negative": 49871,
+                "false_negative": 0,
+                "detection_delay_samples": 0,
+                "detection_delay_seconds": 0.0
+            },
+            "Hybrid": {
+                "threshold": 0.1437726083491991,
+                "precision": 0.06481481481481481,
+                "recall": 1.0,
+                "f1_score": 0.12173913043478261,
+                "false_alarm_fraction": 0.006028171255769537,
+                "true_positive": 21,
+                "false_positive": 303,
+                "true_negative": 49961,
+                "false_negative": 0,
+                "detection_delay_samples": 0,
+                "detection_delay_seconds": 0.0
+            }
+        }
+    }
+}

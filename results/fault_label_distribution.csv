@@ -1,0 +1,5 @@
+fault,healthy_samples,faulty_samples,total_samples
+isc,17621,32664,50285
+self_discharge,32556,17729,50285
+overvoltage,50234,51,50285
+sensor_glitch,50264,21,50285

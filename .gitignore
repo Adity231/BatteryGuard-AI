@@ -27,3 +27,6 @@ data/raw/
 # Temporary files
 *.tmp
 *.log
+
+# Compiled C++ executables
+*.exe

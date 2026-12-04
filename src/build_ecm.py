@@ -36,7 +36,7 @@ def simulate_ecm_one_cycle(params, current_raw, dt, capacity, ocv_curve, soc0=1.
     for k in range(n):
         v_pred[k] = ocv_curve(np.clip(soc[k], 0, 1)) - I[k] * R0 - v_rc[k]
 
-    return v_pred, soc
+    return v_pred, soc, v_rc
 
 
 def simulate_ecm_multi_cycle(params, df, ocv_curve):
@@ -47,7 +47,7 @@ def simulate_ecm_multi_cycle(params, df, ocv_curve):
         dt = group["time"].diff().fillna(0).to_numpy().copy()
         dt[0] = dt[1] if len(dt) > 1 else 1.0
         capacity = group["capacity"].iloc[0]
-        v_pred, _ = simulate_ecm_one_cycle(params, current_raw, dt, capacity, ocv_curve)
+        v_pred, _, _ = simulate_ecm_one_cycle(params, current_raw, dt, capacity, ocv_curve)
         preds.append(v_pred)
     return np.concatenate(preds)
 
@@ -76,10 +76,14 @@ if __name__ == "__main__":
         x_scale='jac'
     )
     R0_fit, R1_fit, C1_fit = result.x
+    print("Optimizer success:", result.success)
+    print("Optimizer message:", result.message)
+    print("Cost:", result.cost)
+    print("Optimality:", result.optimality)
     print("Fitted ECM params -> R0:", R0_fit, "R1:", R1_fit, "C1:", C1_fit)
 
     test_cycle = df[df["cycle"] == 50].sort_values("time").reset_index(drop=True)
-    v_pred_test, _ = simulate_ecm_one_cycle(
+    v_pred_test, _, _ = simulate_ecm_one_cycle(
         [R0_fit, R1_fit, C1_fit],
         test_cycle["current"].to_numpy().copy(),
         test_cycle["time"].diff().fillna(1.0).to_numpy().copy(),

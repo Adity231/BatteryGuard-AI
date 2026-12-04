@@ -1,0 +1,52 @@
+BATTERYGUARD-AI - ML AND ANALYTICS REPORT
+=================================================================
+
+1. MODEL CONFIGURATION
+Algorithm: Random Forest Regressor
+Trees: 10
+Maximum depth: 4
+Features: current, temperature, soc, ecm_pred, v_rc
+Target: ecm_residual
+
+2. THRESHOLDS
+{
+    "ecm_only_validation_p99": 0.46452903371773235,
+    "hybrid_validation_p99": 0.1437726083491991,
+    "percentile": 99
+}
+
+3. HEALTHY MODEL PERFORMANCE
+   dataset   method  samples      MAE     RMSE
+  Training ECM-only    34752 0.049734 0.095276
+  Training   Hybrid    34752 0.025383 0.033845
+Validation ECM-only     7719 0.112424 0.160477
+Validation   Hybrid     7719 0.053299 0.061721
+      Test ECM-only     7814 0.137617 0.183005
+      Test   Hybrid     7814 0.071691 0.078929
+
+4. HEALTHY TEST FALSE-ALARM VALIDATION
+{
+    "threshold": 0.1437726083491991,
+    "total_samples": 7814,
+    "false_alarms": 96,
+    "false_alarm_fraction": 0.012285641156897875,
+    "false_alarm_percentage": 1.2285641156897875
+}
+
+5. FAULT DETECTION COMPARISON
+         fault   method  threshold  precision   recall  f1_score  false_alarm_fraction  true_positive  false_positive  true_negative  false_negative  detection_delay_samples  detection_delay_seconds
+           isc ECM-only   0.464529   0.998785 0.981876  0.990259              0.002213          32072              39          17582             592                    153.0                 1434.984
+           isc   Hybrid   0.143773   0.998433 0.994551  0.996488              0.002894          32486              51          17570             178                    153.0                 1434.984
+self_discharge ECM-only   0.464529   0.927152 0.039483  0.075741              0.001689            700              55          32501           17029                    902.0                 8462.218
+self_discharge   Hybrid   0.143773   0.991180 0.678211  0.805358              0.003287          12024             107          32449            5705                    274.0                 2568.921
+   overvoltage ECM-only   0.464529   0.000000 0.000000  0.000000              0.007823              0             393          49841              51                      NaN                      NaN
+   overvoltage   Hybrid   0.143773   0.144068 1.000000  0.251852              0.006032             51             303          49931               0                      0.0                    0.000
+ sensor_glitch ECM-only   0.464529   0.050725 1.000000  0.096552              0.007819             21             393          49871               0                      0.0                    0.000
+ sensor_glitch   Hybrid   0.143773   0.064815 1.000000  0.121739              0.006028             21             303          49961               0                      0.0                    0.000
+
+6. FAULT LABEL DISTRIBUTION
+         fault  healthy_samples  faulty_samples  total_samples
+           isc            17621           32664          50285
+self_discharge            32556           17729          50285
+   overvoltage            50234              51          50285
+ sensor_glitch            50264              21          50285

@@ -25,7 +25,9 @@ for cycle_id, group in df.groupby("cycle"):
     dt = group["time"].diff().fillna(1.0).to_numpy().copy()
     capacity = group["capacity"].iloc[0]
 
-    v_pred, _ = simulate_ecm_one_cycle(params, current_raw, dt, capacity, ocv_curve)
+    v_pred, soc, v_rc = simulate_ecm_one_cycle(params, current_raw, dt, capacity, ocv_curve)
+    group["soc"]=soc
+    group["v_rc"]=v_rc
     group["ecm_pred"] = v_pred
     group["ecm_residual"] = group["voltage"].values - v_pred
     all_results.append(group)
