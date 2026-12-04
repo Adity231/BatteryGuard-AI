@@ -1,7 +1,9 @@
+from live_monitor import render_live_monitor
 import time
 import streamlit as st
 import plotly.graph_objects as go
 import pandas as pd
+from edge_lab import render_edge_lab
 
 from simulation import simulate_battery
 from components import battery_indicator, gauge
@@ -58,6 +60,7 @@ page = st.sidebar.radio(
     [
         "Home",
         "Interactive Simulation",
+        "Live ESP32 Monitoring",
         "Dataset Explorer",
         "Model Analytics",
         "Edge AI Lab",
@@ -751,47 +754,12 @@ elif page == "Model Analytics":
 
 
 # EDGE AI LAB
+elif page == "Live ESP32 Monitoring":
+    render_live_monitor()
 elif page == "Edge AI Lab":
+    render_edge_lab()
 
-    st.title("Virtual ESP32 Edge AI Lab")
-
-    st.write(
-        "Embedded battery modelling and "
-        "local machine learning inference."
-    )
-
-    st.info(
-        "ESP32 simulation integration is pending."
-    )
-
-    st.link_button(
-        "Open Wokwi ESP32 Simulator",
-        "https://wokwi.com/projects/new/esp32"
-    )
-
-    st.subheader("Embedded Processing Pipeline")
-
-    st.code(
-        """
-Battery Data
-     |
-     v
-ESP32 Microcontroller
-     |
-     v
-Equivalent Circuit Model
-     |
-     v
-Embedded Random Forest
-     |
-     v
-Residual and Threshold
-     |
-     v
-LED / OLED / Serial Alert
-        """,
-        language="text"
-    )
+ 
 
 
 # ABOUT PAGE
