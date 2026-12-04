@@ -1,3 +1,6 @@
+
+from model_analytics import render_model_analytics
+from dataset_explorer import render_dataset_explorer
 from live_monitor import render_live_monitor
 import time
 import streamlit as st
@@ -664,7 +667,9 @@ elif page == "Interactive Simulation":
 
 
 # DATASET EXPLORER
+# DATASET EXPLORER
 elif page == "Dataset Explorer":
+    render_dataset_explorer()
 
     st.title("Battery Dataset Explorer")
 
@@ -735,8 +740,11 @@ elif page == "Dataset Explorer":
             st.error(f"Unable to load CSV: {e}")
 
 
-# MODEL ANALYTICS
+
+# MODEL ANALYTICS PAGE
+
 elif page == "Model Analytics":
+    render_model_analytics()
 
     st.title("Model Performance Analytics")
 
@@ -778,7 +786,7 @@ elif page == "About":
     st.write("""
     - Member 1: Battery Physics and Simulation
     - Member 2: Machine Learning and Analytics
-    - Member 3: Edge AI and Website Development
+    - Aditya Singh: Edge AI and Website Development
     """)
 
     st.link_button(

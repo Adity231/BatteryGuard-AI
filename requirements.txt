@@ -1,0 +1,11 @@
+
+streamlit
+pandas
+numpy
+plotly
+scipy
+scikit-learn
+matplotlib
+joblib
+paho-mqtt>=2.0
+graphviz
