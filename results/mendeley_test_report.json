@@ -1,0 +1,63 @@
+{
+  "Multiple_Classification": {
+    "holdout_20pct": {
+      "test_samples": 158,
+      "ocv_healthy_train_r2": 0.9227,
+      "accuracy": 0.9684,
+      "macro_precision": 0.9767,
+      "macro_recall": 0.9736,
+      "macro_f1": 0.9748,
+      "false_alarm_rate": 0.0656,
+      "confusion_matrix": [
+        [
+          57,
+          4,
+          0
+        ],
+        [
+          1,
+          72,
+          0
+        ],
+        [
+          0,
+          0,
+          24
+        ]
+      ]
+    },
+    "cv_5fold": {
+      "accuracy": "0.9746 \u00b1 0.0106",
+      "precision_macro": "0.9803 \u00b1 0.0081",
+      "recall_macro": "0.9798 \u00b1 0.0090",
+      "f1_macro": "0.9798 \u00b1 0.0084"
+    }
+  },
+  "Simple_Classification": {
+    "holdout_20pct": {
+      "test_samples": 146,
+      "ocv_healthy_train_r2": 0.9156,
+      "accuracy": 0.9726,
+      "macro_precision": 0.9726,
+      "macro_recall": 0.9726,
+      "macro_f1": 0.9726,
+      "false_alarm_rate": 0.0274,
+      "confusion_matrix": [
+        [
+          71,
+          2
+        ],
+        [
+          2,
+          71
+        ]
+      ]
+    },
+    "cv_5fold": {
+      "accuracy": "0.9670 \u00b1 0.0100",
+      "precision_macro": "0.9676 \u00b1 0.0096",
+      "recall_macro": "0.9670 \u00b1 0.0100",
+      "f1_macro": "0.9670 \u00b1 0.0100"
+    }
+  }
+}

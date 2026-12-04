@@ -1,0 +1,29 @@
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Credentials and secrets
+.env
+.streamlit/secrets.toml
+*.pem
+
+# Raw datasets
+data/raw/
+
+# IDE settings
+.vscode/
+
+# Compressed files
+*.zip
+*.rar
+
+# Temporary files
+*.tmp
+*.log

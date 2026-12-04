@@ -1,0 +1,5 @@
+Dataset,Model,Accuracy,Macro_Precision,Macro_Recall,Macro_F1,False_Alarm_Rate
+Mendeley_Multiple_Classification,Baseline Random Forest (Raw Features),0.8756,0.9028,0.8994,0.9006,0.1947
+Mendeley_Multiple_Classification,Physics-Informed Model (OCV/Thermal Residuals + RF),0.9734,0.9796,0.9765,0.978,0.0429
+Mendeley_Simple_Classification,Baseline Random Forest (Raw Features),0.8201,0.8211,0.8201,0.8199,0.2088
+Mendeley_Simple_Classification,Physics-Informed Model (OCV/Thermal Residuals + RF),0.9643,0.9643,0.9643,0.9643,0.0357
