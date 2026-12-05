@@ -746,19 +746,6 @@ elif page == "Dataset Explorer":
 elif page == "Model Analytics":
     render_model_analytics()
 
-    st.title("Model Performance Analytics")
-
-    st.info(
-        "Actual held-out model evaluation results "
-        "will be integrated from Member 2."
-    )
-
-    c1, c2, c3, c4 = st.columns(4)
-
-    c1.metric("Precision", "Pending")
-    c2.metric("Recall", "Pending")
-    c3.metric("F1-Score", "Pending")
-    c4.metric("Detection Delay", "Pending")
 
 
 # EDGE AI LAB

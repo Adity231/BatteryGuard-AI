@@ -85,9 +85,9 @@ def render_edge_lab():
 
     c1, c2, c3, c4 = st.columns(4)
 
-    c1.metric("ML Features", "6")
+    c1.metric("ML Features", "5")
 
-    c2.metric("Rolling Window", "5 samples")
+    c2.metric("ML Model", "Random Forest")
 
     c3.metric("Communication", "MQTT")
 
@@ -305,83 +305,33 @@ def render_edge_lab():
 
         st.subheader("Live ML Feature Vector")
 
-        features = [
+        names = ["current", "temperature", "soc", "ecm_pred", "v_rc"]
+        units = ["A", "°C", "fraction", "V", "V"]
+        vector = data.get("ml_features")
+        if isinstance(vector, list) and len(vector) == 5 and data.get("feature_schema") == ",".join(names):
+            st.dataframe(pd.DataFrame({"Index": range(5), "Feature": names,
+                "Value": [format_value(v, 6) for v in vector], "Unit": units}),
+                hide_index=True, width="stretch")
+            st.code("[" + ", ".join(format_value(v, 6) for v in vector) + "]")
+        else:
+            st.warning("Five-feature telemetry unavailable or schema mismatch.")
+        st.caption("Negative current denotes discharge; SOC is a fraction. Rolling means, cycle and capacity are diagnostic only.")
 
-            (
-                "current",
-                data.get("raw_current"),
-                "A"
-            ),
-
-            (
-                "temperature",
-                data.get("temperature"),
-                "°C"
-            ),
-
-            (
-                "current_roll_mean",
-                data.get("current_roll_mean"),
-                "A"
-            ),
-
-            (
-                "temp_roll_mean",
-                data.get("temp_roll_mean"),
-                "°C"
-            ),
-
-            (
-                "cycle",
-                data.get("cycle"),
-                "-"
-            ),
-
-            (
-                "capacity",
-                data.get("capacity"),
-                "Ah"
-            )
-        ]
-
-        feature_df = pd.DataFrame([
-
-            {
-                "Index": i,
-                "Feature": name,
-                "Value": format_value(value, 4),
-                "Unit": unit
-            }
-
-            for i, (name, value, unit)
-            in enumerate(features)
-
-        ])
-
-        st.dataframe(
-            feature_df,
-            hide_index=True,
-            width="stretch"
-        )
-
-        vector = [
-
-            format_value(value, 4)
-
-            for name, value, unit in features
-        ]
-
-        st.code(
-            "[" + ", ".join(vector) + "]",
-            language="text"
-        )
-
-        st.caption(
-            "Feature ordering follows the "
-            "existing Python residual regression "
-            "model. Cycle and capacity are "
-            "currently simulated inputs."
-        )
+        st.subheader("Live Dual-Path Detection")
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Voltage deficit", format_value(data.get("voltage_deficit"), 4, " V"))
+        c2.metric("Detection method", data.get("detection_method", "Unavailable"))
+        c3.metric("Hybrid validation", readiness(data.get("hybrid_validated"), "Pending"))
+        count = data.get("persistent_count")
+        limit = data.get("persistent_fault_count")
+        if isinstance(count, (int, float)) and isinstance(limit, (int, float)) and limit > 0:
+            st.progress(max(0.0, min(1.0, count / limit)))
+            st.caption(f"Persistence: {count}/{limit} samples; warning at {data.get('persistent_warning_count', 'N/A')}")
+        else:
+            st.info("Persistence telemetry unavailable.")
+        st.caption("Deficit threshold: " + format_value(data.get("persistent_threshold"), 4, " V") +
+                   " | Instantaneous anomaly threshold: " + format_value(data.get("fault_threshold"), 9, " V"))
+        st.caption("Persistence and warning settings are provisional.")
 
         # ==================================
         # LIVE MODEL OUTPUTS
@@ -452,6 +402,44 @@ def render_edge_lab():
     # SYSTEM ARCHITECTURE
     # ======================================
 
+    st.subheader("Recorded Embedded ML Validation")
+    timings = [358, 409, 387, 387, 408, 387, 387, 232, 247, 402]
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Tests passed", "10/10")
+    c2.metric("Mean inference", "360.40 µs")
+    c3.metric("Max error", "14 nV")
+    c4.metric("Mean error", "3 nV")
+    validation = pd.DataFrame({"Test": range(1, 11), "Inference (µs)": timings, "Result": ["PASS"] * 10})
+    st.bar_chart(validation.set_index("Test")[["Inference (µs)"]])
+    st.dataframe(validation, hide_index=True, width="stretch")
+    st.caption("Recorded Wokwi Python/C++ parity test; tolerance 10 µV. Not a physical hardware benchmark or final hybrid validation.")
+
+    st.subheader("Interactive Detection Logic")
+    st.caption("Offline decision-rule demonstration, not live ML inference or a remote command.")
+    measured = st.slider("Measured voltage (V)", 2.0, 4.5, 3.739, 0.001, key="lab_measured")
+    ecm = st.slider("ECM voltage (V)", 2.0, 4.5, 3.803, 0.001, key="lab_ecm")
+    correction = st.slider("Assumed ML correction (V)", -0.5, 0.5, -0.0055, 0.0005, key="lab_correction")
+    n = st.slider("Consecutive qualifying samples (including current sample)", 1, 10, 10, key="lab_count")
+    hybrid = ecm + correction
+    deficit = hybrid - measured
+    residual = abs(deficit)
+    n = n if deficit > 0.035 else 0
+    instant = 2 if residual > 0.1437726083 else 1 if residual >= 0.10 else 0
+    persistent = 2 if n >= 10 else 1 if n >= 5 else 0
+    severity = max(instant, persistent)
+    method = "NONE" if severity == 0 else "BOTH" if instant == persistent else "INSTANTANEOUS" if instant > persistent else "PERSISTENT"
+    if severity == 1:
+        method += " WARNING"
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Hybrid voltage", format_value(hybrid, 4, " V"))
+    c2.metric("Absolute residual", format_value(residual, 4, " V"))
+    c3.metric("Signed deficit", format_value(deficit, 4, " V"))
+    st.progress(n / 10)
+    st.caption(f"Persistence: {n}/10 | Detection: {method}")
+    [st.success, st.warning, st.error][severity](["NORMAL", "WARNING", "ANOMALY"][severity])
+    st.caption("Correction is manually supplied; this control does not execute the trained forest. Use Wokwi for actual inference.")
+    st.divider()
+
     st.subheader("Embedded Processing Architecture")
 
     st.graphviz_chart("""
@@ -492,11 +480,11 @@ def render_edge_lab():
         ];
 
         features [
-            label="Six-Feature Extraction"
+            label="Five-Feature Extraction"
         ];
 
         ml [
-            label="ML Residual Correction"
+            label="Trained Random Forest Correction"
         ];
 
         hybrid [
@@ -508,7 +496,7 @@ def render_edge_lab():
         ];
 
         detection [
-            label="Threshold-Based Anomaly Detection"
+            label="Dual-Path Anomaly Detection"
         ];
 
         oled [label="OLED"];
@@ -527,6 +515,7 @@ def render_edge_lab():
         sensors -> physics;
 
         sensors -> features;
+        physics -> features;
 
         features -> ml;
 
@@ -550,16 +539,14 @@ def render_edge_lab():
 
         mqtt -> dashboard;
 
-        {rank=same; physics; features;}
+
 
         {rank=same; oled; leds; buzzer;}
     }
     """)
 
     st.caption(
-        "The architecture represents the intended "
-        "hybrid system. ML correction currently "
-        "uses a placeholder until integration."
+        "Trained ML is deployed; the ECM remains preliminary. Final hybrid validation is pending."
     )
 
     # ======================================
@@ -598,8 +585,7 @@ def render_edge_lab():
     ):
 
         st.latex(
-            r"\mathbf{x}=[I,T,\bar{I},"
-            r"\bar{T},cycle,capacity]"
+            r"\mathbf{x}=[I_{raw},T,SOC,V_{ECM},V_1]"
         )
 
         st.latex(
@@ -611,7 +597,7 @@ def render_edge_lab():
         )
 
         st.markdown(
-            "The intended trained regression "
+            "The trained regression "
             "model estimates the signed voltage "
             "error of the physics-based model."
         )
@@ -624,20 +610,10 @@ def render_edge_lab():
             r"r=|V_{measured}-V_{hybrid}|"
         )
 
-        st.latex(
-            r"Status="
-            r"\begin{cases}"
-            r"Normal,&r<0.04\\"
-            r"Warning,&0.04\leq r<0.08\\"
-            r"Anomaly,&r\geq0.08"
-            r"\end{cases}"
-        )
-
-        st.caption(
-            "These are preliminary demonstration "
-            "thresholds. Final thresholds must "
-            "be calibrated and validated."
-        )
+        st.latex(r"d=V_{hybrid}-V_{measured}")
+        st.latex(r"n_k=\begin{cases}\min(n_{k-1}+1,10),&d_k>0.035\\0,&\text{otherwise}\end{cases}")
+        st.latex(r"Status=\begin{cases}\text{Anomaly},&r>0.1437726083\ \lor\ n_k\geq10\\\text{Warning},&r\geq0.10\ \lor\ n_k\geq5\\\text{Normal},&\text{otherwise}\end{cases}")
+        st.caption("Anomaly takes precedence. Instantaneous anomaly threshold is from the trained model; warning and persistence settings are provisional.")
 
     st.divider()
 
@@ -683,8 +659,8 @@ def render_edge_lab():
         "Expected Response": [
 
             "Green LED",
-            "Yellow LED",
-            "Red LED + Buzzer",
+            "Green → yellow → red LED + buzzer",
+            "Yellow → red LED + buzzer",
             "Intermittent Red LED",
             "Red LED + Buzzer",
             "Initial Healthy State"
@@ -699,7 +675,7 @@ def render_edge_lab():
 
     st.caption(
         "Expected responses apply to the "
-        "current placeholder model and "
+        "current trained model with preliminary ECM and "
         "demonstration thresholds. The injected "
         "scenario is known ground truth, not "
         "an ML-predicted fault class."
@@ -783,6 +759,9 @@ def render_edge_lab():
         service [label="Python MQTT Service"];
 
         website [label="Streamlit Website"];
+        android [label="Android App (runtime verification pending)"];
+        broker -> android [label="Telemetry"];
+        android -> broker [label="Commands"];
 
         esp32 -> broker [
             label="JSON Telemetry"
@@ -866,7 +845,7 @@ float predictPhysicsVoltage();
         **Required deliverables**
 
         - Lightweight trained residual regressor
-        - Exported C++ model header
+        - Exported C++ model header (received)
         - Exact feature ordering
         - Preprocessing requirements
         - Model size and evaluation metrics
@@ -876,7 +855,7 @@ float predictPhysicsVoltage();
 
         st.code("""
 float predict_residual(
-    const float features[6]
+    const float features[5]
 );
         """, language="cpp")
 
@@ -917,17 +896,19 @@ float predict_residual(
         "MQTT telemetry published",
         "Website receives live telemetry",
         "Healthy battery activates green LED",
-        "Self discharge activates yellow LED",
+        "Self discharge warns at 5 and detects at 10 qualifying samples",
         "Short circuit activates red LED",
         "Sensor glitch produces intermittent alerts",
         "Overvoltage activates red LED",
         "Remote fault injection works",
         "Reset command works",
-        "Six ML features match Python implementation",
+        "Five ML features match Python implementation",
         "Final physics model integrated",
         "Trained ML model integrated",
         "C++ predictions match Python test vectors",
         "Final detection thresholds validated",
+        "Extended MQTT persistence fields received",
+        "Android application runtime verified",
         "Online website deployment verified"
     ]
 
