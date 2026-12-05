@@ -1,1248 +1,268 @@
-
 import time
+import math
 import pandas as pd
 import streamlit as st
 import plotly.graph_objects as go
-
 from mqtt_service import get_mqtt_service
 
-
-# ==========================================
-# DASHBOARD THEME
-# ==========================================
-
-TEAL = "#2DD4BF"
-BLUE = "#60A5FA"
-PURPLE = "#A78BFA"
-YELLOW = "#FACC15"
-RED = "#EF4444"
-ORANGE = "#F97316"
-
-PANEL = "#142033"
-BACKGROUND = "#0B1220"
+TEAL = '#2DD4BF'
+BLUE = '#60A5FA'
+PURPLE = '#A78BFA'
+YELLOW = '#FACC15'
+RED = '#EF4444'
+ORANGE = '#F97316'
+PANEL = '#142033'
+BACKGROUND = '#0B1220'
 
 
-# ==========================================
-# HELPER FUNCTIONS
-# ==========================================
-
-def format_value(value, decimals=3, unit=""):
-
-    if value is None:
-        return "N/A"
-
+def number(value):
     try:
-        if pd.isna(value):
-            return "N/A"
+        value = float(value)
+        return value if math.isfinite(value) else None
+    except (TypeError, ValueError, OverflowError):
+        return None
 
-        return f"{float(value):.{decimals}f}{unit}"
 
-    except (ValueError, TypeError):
-        return "N/A"
+def format_value(value, decimals=3, unit=''):
+    value = number(value)
+    return 'N/A' if value is None else f'{value:.{decimals}f}{unit}'
 
 
 def model_status(value, pending_text):
-
-    if value is True:
-        return "Integrated"
-
-    if value is False:
-        return pending_text
-
-    return "Unknown"
+    return 'Integrated' if value is True else pending_text if value is False else 'Unknown'
 
 
-def style_chart(fig, ylabel, height=350):
-
-    fig.update_layout(
-        template="plotly_dark",
-        height=height,
-        xaxis_title="Simulation Time (s)",
-        yaxis_title=ylabel,
-        paper_bgcolor=PANEL,
-        plot_bgcolor=BACKGROUND,
-        margin=dict(
-            l=40,
-            r=20,
-            t=30,
-            b=40
-        ),
-        hovermode="x unified",
-        legend=dict(
-            orientation="h",
-            y=1.12,
-            x=0
-        )
-    )
-
-    return fig
+def metrics(items, columns=4):
+    for start in range(0, len(items), columns):
+        for col, (label, value) in zip(st.columns(columns), items[start:start+columns]):
+            col.metric(label, value)
 
 
-def add_trace(
-    fig,
-    df,
-    column,
-    name,
-    color,
-    dash="solid"
-):
+def chart(df, traces, ylabel, key, thresholds=(), height=350):
+    fig = go.Figure()
+    for column, name, color, dash in traces:
+        if column not in df or 'time' not in df:
+            continue
+        values = pd.to_numeric(df[column], errors='coerce')
+        if values.notna().any():
+            fig.add_trace(go.Scatter(x=df['time'], y=values, name=name,
+                mode='lines', connectgaps=False, line=dict(color=color, width=2, dash=dash)))
+    for value, label, color in thresholds:
+        if value is not None:
+            fig.add_hline(y=value, line_dash='dash', line_color=color, annotation_text=label)
+    fig.update_layout(template='plotly_dark', height=height,
+        xaxis_title='Simulation step (nominal 1 s)', yaxis_title=ylabel,
+        paper_bgcolor=PANEL, plot_bgcolor=BACKGROUND, hovermode='x unified',
+        margin=dict(l=40,r=25,t=50,b=40), legend=dict(orientation='h',y=1.12,x=0))
+    st.plotly_chart(fig, width='stretch', key=key)
 
-    if column not in df.columns:
-        return
-
-    values = pd.to_numeric(
-        df[column],
-        errors="coerce"
-    )
-
-    if not values.notna().any():
-        return
-
-    fig.add_trace(
-        go.Scatter(
-            x=df["time"],
-            y=values,
-            name=name,
-            mode="lines",
-            line=dict(
-                color=color,
-                width=2,
-                dash=dash
-            )
-        )
-    )
-
-
-# ==========================================
-# MAIN LIVE MONITORING PAGE
-# ==========================================
 
 def render_live_monitor():
-
-    st.title("Live ESP32 Monitoring")
-
-    st.caption(
-        "Real-time virtual battery telemetry "
-        "and Edge AI integration through MQTT."
-    )
-
+    st.title('Live ESP32 Monitoring')
+    st.caption('BatteryGuard AI | Physics-informed Edge AI via MQTT')
     service = get_mqtt_service()
-
-    st.info(
-        "Virtual battery demonstration. "
-        "No physical battery is connected."
-    )
-
-    # ======================================
-    # REMOTE FAULT INJECTION
-    # ======================================
-
-    st.subheader("Remote Fault Injection")
-
-    st.caption(
-        "Send fault simulation commands "
-        "to the virtual ESP32."
-    )
-
-    def send_fault(command, name):
-
-        if service.send_command(command):
-
-            st.toast(
-                f"Command submitted: {name}",
-                icon="📡"
-            )
-
-        else:
-
-            st.error(
-                "Unable to send command. "
-                "Check MQTT connection."
-            )
-
+    st.info('Virtual battery demonstration. No physical battery is connected.')
+    st.subheader('Remote Fault Injection')
+    st.caption('Commands control the shared virtual ESP32. Confirm execution in incoming telemetry.')
     with st.container(border=True):
-
-        c1, c2, c3 = st.columns(3)
-
-        with c1:
-
-            if st.button(
-                "🟢 Healthy Battery",
-                width="stretch"
-            ):
-                send_fault("0", "Healthy Battery")
-
-            if st.button(
-                "⚡ Sensor Glitch",
-                width="stretch"
-            ):
-                send_fault("3", "Sensor Glitch")
-
-        with c2:
-
-            if st.button(
-                "🟡 Self Discharge",
-                width="stretch"
-            ):
-                send_fault("1", "Self Discharge")
-
-            if st.button(
-                "🔴 Overvoltage",
-                width="stretch"
-            ):
-                send_fault("4", "Overvoltage")
-
-        with c3:
-
-            if st.button(
-                "🚨 Internal Short Circuit",
-                width="stretch"
-            ):
-                send_fault(
-                    "2",
-                    "Internal Short Circuit"
-                )
-
-            if st.button(
-                "🔄 Reset ESP32",
-                width="stretch"
-            ):
-                send_fault("R", "Reset ESP32")
-
-    st.caption(
-        "Command submission does not guarantee "
-        "execution. Confirm the injected scenario "
-        "in the incoming telemetry."
-    )
-
+        cols = st.columns(3)
+        for i, (command, name) in enumerate([
+            ('0','🟢 Healthy Battery'), ('1','🟡 Self Discharge'),
+            ('2','🚨 Internal Short Circuit'), ('3','⚡ Sensor Glitch'),
+            ('4','🔴 Overvoltage'), ('R','🔄 Reset ESP32')]):
+            if cols[i%3].button(name, key=f'live_cmd_{command}', width='stretch'):
+                if service.send_command(command):
+                    st.toast(f'Command submitted: {name}', icon='📡')
+                else:
+                    st.error('Unable to send command. Check MQTT connection.')
     st.divider()
-
-    # ======================================
-    # AUTO-REFRESHING LIVE DASHBOARD
-    # ======================================
 
     @st.fragment(run_every=1)
     def live_dashboard():
-
-        connected, last_received, history = (
-            service.get_snapshot()
-        )
-
-        age = (
-            time.time() - last_received
-            if last_received > 0
-            else None
-        )
-
-        online = (
-            connected
-            and age is not None
-            and age <= 10
-        )
-
-        # ==================================
-        # CONNECTION STATUS
-        # ==================================
-
-        c1, c2, c3 = st.columns(3)
-
-        c1.metric(
-            "MQTT Broker",
-            "Connected"
-            if connected
-            else "Disconnected"
-        )
-
-        c2.metric(
-            "ESP32 Device",
-            "Online"
-            if online
-            else "Offline"
-        )
-
-        c3.metric(
-            "Last Packet",
-            format_value(age, 1, " s ago")
-        )
-
+        connected, last_received, history = service.get_snapshot()
+        age = max(0, time.time()-last_received) if last_received and last_received > 0 else None
+        online = connected and age is not None and age <= 10
+        metrics([('MQTT Broker','Connected' if connected else 'Disconnected'),
+                 ('ESP32 Device','Online' if online else 'Offline'),
+                 ('Last Packet',format_value(age,1,' s ago'))],3)
         if online:
-
-            st.success(
-                "● ESP32 ONLINE — "
-                "Receiving live telemetry"
-            )
-
+            st.success('ESP32 ONLINE — Receiving live telemetry')
         elif connected:
-
-            st.warning(
-                "MQTT connected — "
-                "Waiting for fresh telemetry"
-            )
-
+            st.warning('MQTT connected — Waiting for fresh telemetry')
         else:
-
-            st.error(
-                "MQTT broker disconnected"
-            )
-
+            st.error('MQTT broker disconnected')
         if not history:
-
-            st.info(
-                "Start your Wokwi simulation "
-                "to receive battery telemetry."
-            )
-
+            st.info('Start your Wokwi simulation to receive battery telemetry.')
             return
-
         if not online:
-
-            st.warning(
-                "Displaying last received data. "
-                "Measurements are not live."
-            )
-
+            st.warning('Displaying last received data. Measurements are not live.')
         data = history[-1]
-
-        df = pd.DataFrame(history)
-
-        status = data["status"]
-
-        soc = max(
-            0,
-            min(100, data["soc"])
-        )
-
-        colors = {
-            "NORMAL": TEAL,
-            "WARNING": YELLOW,
-            "ANOMALY": RED
-        }
-
-        color = colors.get(
-            status,
-            "#94A3B8"
-        )
-
-        safe_status = (
-            status
-            if status in colors
-            else "UNKNOWN"
-        )
-
-        # ==================================
-        # GRAPHICAL BATTERY INDICATOR
-        # ==================================
-
-        st.markdown(f"""
-<div style="
-background:#142033;
-border:1px solid #334155;
-border-radius:18px;
-padding:25px;
-text-align:center;">
-
-<p style="
-color:#94a3b8;
-letter-spacing:3px;">
-LITHIUM-ION BATTERY
-</p>
-
-<div style="
-position:relative;
-width:85%;
-max-width:480px;
-height:100px;
-border:3px solid #64748b;
-border-radius:12px;
-margin:20px auto;
-padding:6px;">
-
-<div style="
-width:{soc}%;
-height:100%;
-background:{color};
-border-radius:6px;">
-</div>
-
-<div style="
-position:absolute;
-right:-12px;
-top:30px;
-width:10px;
-height:35px;
-background:#64748b;
-border-radius:3px;">
-</div>
-
-<div style="
-position:absolute;
-inset:0;
-display:flex;
-align-items:center;
-justify-content:center;
-font-size:32px;
-font-weight:bold;
-color:white;
-text-shadow:0 2px 5px black;">
-{soc:.1f}%
-</div>
-
-</div>
-
-<p style="
-color:{color};
-font-weight:bold;">
-{safe_status}
-</p>
-
-<p style="color:#94a3b8;">
-ESTIMATED STATE OF CHARGE
-</p>
-
-</div>
-""", unsafe_allow_html=True)
-
-        # ==================================
-        # LIVE BATTERY TELEMETRY
-        # ==================================
-
-        st.subheader("Live Battery Telemetry")
-
-        c1, c2, c3, c4 = st.columns(4)
-
-        c1.metric(
-            "Cell Voltage",
-            format_value(
-                data["voltage"], 3, " V"
-            )
-        )
-
-        c2.metric(
-            "Discharge Current",
-            format_value(
-                data["current"], 2, " A"
-            )
-        )
-
-        c3.metric(
-            "Temperature",
-            format_value(
-                data["temperature"], 1, " °C"
-            )
-        )
-
-        c4.metric(
-            "State of Charge",
-            f"{soc:.2f}%"
-        )
-
-        c1, c2, c3, c4 = st.columns(4)
-
-        c1.metric(
-            "Battery Cycle",
-            format_value(
-                data.get("cycle"), 0
-            )
-        )
-
-        c2.metric(
-            "Battery Capacity",
-            format_value(
-                data.get("capacity"), 3, " Ah"
-            )
-        )
-
-        c3.metric(
-            "Simulation Time",
-            format_value(
-                data["time"], 0, " s"
-            )
-        )
-
-        c4.metric(
-            "Samples Received",
-            len(history)
-        )
-
-        st.caption(
-            "Samples received refers to the "
-            "current history buffer."
-        )
-
-        # ==================================
-        # MODEL INTEGRATION STATUS
-        # ==================================
-
-        st.subheader("Edge AI Integration Status")
-
-        ml_ready = data.get(
-            "ml_model_ready"
-        )
-
-        physics_ready = data.get(
-            "physics_model_ready"
-        )
-
-        c1, c2, c3 = st.columns(3)
-
-        c1.metric(
-            "Physics Model",
-            model_status(
-                physics_ready,
-                "Preliminary"
-            )
-        )
-
-        c2.metric(
-            "ML Model",
-            model_status(
-                ml_ready,
-                "Placeholder"
-            )
-        )
-
-        timing_label = (
-            "ML Execution Time"
-            if ml_ready is True
-            else "Placeholder Execution"
-            if ml_ready is False
-            else "Reported Execution Time"
-        )
-
-        c3.metric(
-            timing_label,
-            format_value(
-                data.get("inference_time_us"),
-                0,
-                " µs"
-            )
-        )
-
+        full_df = pd.DataFrame(history)
+        df = full_df.copy()
+        # Plot only the latest run to avoid connecting across simulation resets.
+        if 'time' in df:
+            steps = pd.to_numeric(df['time'], errors='coerce')
+            resets = [i for i, flag in enumerate(steps.diff().lt(0)) if flag]
+            if resets:
+                df = df.iloc[resets[-1]:].copy()
+        status = data.get('status','UNKNOWN')
+        colors = {'NORMAL':TEAL,'WARNING':YELLOW,'ANOMALY':RED}
+        color = colors.get(status,'#94A3B8')
+        safe_status = status if status in colors else 'UNKNOWN'
+        soc = number(data.get('soc'))
+        fill = max(0,min(100,soc)) if soc is not None else 0
+        soc_text = format_value(soc,1,'%')
+        st.markdown(f'''<div style="background:{PANEL};border:1px solid #334155;border-radius:18px;padding:24px;text-align:center">
+        <p style="color:#94a3b8;letter-spacing:3px">LITHIUM-ION BATTERY</p>
+        <div style="position:relative;width:85%;max-width:480px;height:100px;border:3px solid #64748b;border-radius:12px;margin:20px auto;padding:6px">
+        <div style="width:{fill}%;height:100%;background:{color};border-radius:6px"></div>
+        <div style="position:absolute;right:-12px;top:30px;width:10px;height:35px;background:#64748b;border-radius:3px"></div>
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:bold;color:white;text-shadow:0 2px 5px black">{soc_text}</div></div>
+        <p style="color:{color};font-weight:bold">{safe_status}</p><p style="color:#94a3b8">ESTIMATED STATE OF CHARGE</p></div>''',unsafe_allow_html=True)
+        st.subheader('Live Battery Telemetry')
+        metrics([(label,format_value(data.get(field),decimals,unit)) for label,field,decimals,unit in [
+            ('Cell Voltage','voltage',3,' V'),('Discharge Current','current',2,' A'),
+            ('Temperature','temperature',1,' °C'),('State of Charge','soc',2,'%'),
+            ('Battery Cycle','cycle',0,''),('Battery Capacity','capacity',3,' Ah'),
+            ('Simulation Step','time',0,'')]] + [('Buffered Samples',len(history))])
+        st.caption('Cycle and capacity are reported simulation parameters. History is a bounded buffer.')
+        st.subheader('Edge AI Integration Status')
+        ml_ready = data.get('ml_model_ready')
+        physics_ready = data.get('physics_model_ready')
+        validated = data.get('hybrid_validated')
+        metrics([('Physics Model',model_status(physics_ready,'Preliminary')),
+                 ('ML Model',model_status(ml_ready,'Placeholder')),
+                 ('Hybrid Validation','Reported validated' if validated is True else 'Pending' if validated is False else 'Unknown'),
+                 ('Reported Execution',format_value(data.get('inference_time_us'),0,' µs'))])
+        st.caption('Wokwi execution timing is simulated, not a physical ESP32 benchmark.')
         if ml_ready is not True:
-
-            st.warning(
-                "Trained ML inference is not "
-                "yet confirmed. Current correction "
-                "may be a placeholder."
-            )
-
-        if physics_ready is not True:
-
-            st.caption(
-                "Final fitted physics model "
-                "integration is pending."
-            )
-
-        if (
-            ml_ready is True
-            and physics_ready is True
-        ):
-
-            st.success(
-                "ESP32 reports both models "
-                "as integrated."
-            )
-
-        # ==================================
-        # HYBRID MODEL PREDICTIONS
-        # ==================================
-
-        st.subheader(
-            "Physics-Informed Voltage Prediction"
-        )
-
-        ecm_voltage = data.get(
-            "ecm_voltage"
-        )
-
-        if ecm_voltage is None:
-
-            ecm_voltage = data.get(
-                "predicted_voltage"
-            )
-
-        ml_correction = data.get(
-            "ml_correction"
-        )
-
-        hybrid_voltage = data.get(
-            "hybrid_voltage"
-        )
-
-        c1, c2, c3, c4 = st.columns(4)
-
-        c1.metric(
-            "Measured Voltage",
-            format_value(
-                data["voltage"], 4, " V"
-            )
-        )
-
-        c2.metric(
-            "ECM Prediction",
-            format_value(
-                ecm_voltage, 4, " V"
-            )
-        )
-
-        c3.metric(
-            "ML Correction",
-            format_value(
-                ml_correction, 4, " V"
-            )
-        )
-
-        c4.metric(
-            "Hybrid Prediction",
-            format_value(
-                hybrid_voltage, 4, " V"
-            )
-        )
-
-        st.latex(
-            r"V_{hybrid} = "
-            r"V_{ECM} + \Delta V_{ML}"
-        )
-
-        if (
-            ecm_voltage is not None
-            and ml_correction is not None
-            and hybrid_voltage is not None
-        ):
-
-            st.code(
-                f"{ecm_voltage:.4f} V "
-                f"+ ({ml_correction:.4f} V) "
-                f"= {hybrid_voltage:.4f} V",
-                language="text"
-            )
-
-        # ==================================
-        # FAULT DETECTION
-        # ==================================
-
-        st.subheader("Fault Detection Engine")
-
-        warning_threshold = data.get(
-            "warning_threshold"
-        )
-
-        fault_threshold = data.get(
-            "fault_threshold"
-        )
-
-        # Legacy firmware defaults
-
-        if warning_threshold is None:
-            warning_threshold = 0.04
-
-        if fault_threshold is None:
-            fault_threshold = 0.08
-
-        c1, c2, c3, c4 = st.columns(4)
-
-        c1.metric(
-            "Signed ECM Residual",
-            format_value(
-                data.get("ecm_residual"),
-                4,
-                " V"
-            )
-        )
-
-        c2.metric(
-            "Detection Residual",
-            format_value(
-                data["residual"],
-                4,
-                " V"
-            )
-        )
-
-        c3.metric(
-            "Warning Threshold",
-            format_value(
-                warning_threshold,
-                4,
-                " V"
-            )
-        )
-
-        c4.metric(
-            "Anomaly Threshold",
-            format_value(
-                fault_threshold,
-                4,
-                " V"
-            )
-        )
-
-        if status == "ANOMALY":
-
-            st.error(
-                "Battery anomaly detected!"
-            )
-
-        elif status == "WARNING":
-
-            st.warning(
-                "Abnormal battery behavior "
-                "detected."
-            )
-
-        elif status == "NORMAL":
-
-            st.success(
-                "Battery operating normally "
-                "under the demonstration rules."
-            )
-
+            st.warning('Trained ML inference is not confirmed.')
+        if physics_ready is not True or validated is not True:
+            st.warning('Final fitted physics integration and hybrid validation are pending.')
+        st.subheader('Physics-Informed Voltage Prediction')
+        ecm = number(data.get('ecm_voltage'))
+        if ecm is None:
+            ecm = number(data.get('predicted_voltage'))
+        correction = number(data.get('ml_correction'))
+        hybrid = number(data.get('hybrid_voltage'))
+        metrics([('Measured Voltage',format_value(data.get('voltage'),4,' V')),
+                 ('ECM Prediction',format_value(ecm,4,' V')),
+                 ('ML Correction',format_value(correction,4,' V')),
+                 ('Hybrid Prediction',format_value(hybrid,4,' V'))])
+        st.latex(r'V_{hybrid}=V_{ECM}+\Delta V_{ML}')
+        if all(v is not None for v in (ecm,correction,hybrid)):
+            st.code(f'{ecm:.4f} V + ({correction:.4f} V) = {hybrid:.4f} V',language='text')
+        st.subheader('Dual-Path Fault Detection Engine')
+        dual = data.get('dual_path_enabled') is True
+        residual = number(data.get('residual'))
+        warning = number(data.get('warning_threshold'))
+        fault = number(data.get('fault_threshold'))
+        deficit = number(data.get('voltage_deficit'))
+        count = number(data.get('persistent_count'))
+        pthreshold = number(data.get('persistent_threshold'))
+        pwarn = number(data.get('persistent_warning_count'))
+        pfault = number(data.get('persistent_fault_count'))
+        metrics([('Injected Scenario',str(data.get('fault','Unknown'))),('Detected Status',safe_status),
+                 ('Detection Method',str(data.get('detection_method','Not reported')))],3)
+        if status == 'ANOMALY':
+            st.error('Battery anomaly reported by ESP32.')
+        elif status == 'WARNING':
+            st.warning('Abnormal battery behavior reported by ESP32.')
+        elif status == 'NORMAL':
+            st.success('Normal under the current demonstration rules.')
         else:
-
-            st.warning(
-                "Unknown battery status."
-            )
-
-        st.caption(
-            f"Injected scenario: {data['fault']}"
-        )
-
-        if ml_ready is not True:
-
-            st.caption(
-                "Thresholds are preliminary "
-                "demonstration settings, not "
-                "validated ML detection limits."
-            )
-
-        # ==================================
-        # RESIDUAL GAUGE
-        # ==================================
-
-        if (
-            warning_threshold > 0
-            and fault_threshold >
-            warning_threshold
-        ):
-
-            gauge_max = max(
-                0.4,
-                data["residual"] * 1.2,
-                fault_threshold * 1.2
-            )
-
-            gauge = go.Figure(
-                go.Indicator(
-                    mode="gauge+number",
-
-                    value=data["residual"],
-
-                    number={
-                        "suffix": " V",
-                        "valueformat": ".4f"
-                    },
-
-                    title={
-                        "text": "Voltage Residual"
-                    },
-
-                    gauge={
-
-                        "axis": {
-                            "range": [
-                                0,
-                                gauge_max
-                            ]
-                        },
-
-                        "bar": {
-                            "color": color
-                        },
-
-                        "steps": [
-
-                            {
-                                "range": [
-                                    0,
-                                    warning_threshold
-                                ],
-                                "color": "#134E4A"
-                            },
-
-                            {
-                                "range": [
-                                    warning_threshold,
-                                    fault_threshold
-                                ],
-                                "color": "#713F12"
-                            },
-
-                            {
-                                "range": [
-                                    fault_threshold,
-                                    gauge_max
-                                ],
-                                "color": "#7F1D1D"
-                            }
-                        ],
-
-                        "threshold": {
-
-                            "line": {
-                                "color": RED,
-                                "width": 4
-                            },
-
-                            "value": fault_threshold
-                        }
-                    }
-                )
-            )
-
-            gauge.update_layout(
-                template="plotly_dark",
-                height=280,
-                paper_bgcolor=PANEL,
-                margin=dict(
-                    l=30,
-                    r=30,
-                    t=60,
-                    b=20
-                )
-            )
-
-            st.plotly_chart(
-                gauge,
-                width="stretch",
-                key="live_residual_gauge"
-            )
-
-        # ==================================
-        # ML FEATURE VECTOR
-        # ==================================
-
-        st.subheader(
-            "Real-Time ML Feature Extraction"
-        )
-
-        st.caption(
-            "Feature order matches the existing "
-            "Python Random Forest model."
-        )
-
-        c1, c2, c3 = st.columns(3)
-
-        c1.metric(
-            "Raw Current",
-            format_value(
-                data.get("raw_current"),
-                4,
-                " A"
-            )
-        )
-
-        c2.metric(
-            "Temperature",
-            format_value(
-                data["temperature"],
-                2,
-                " °C"
-            )
-        )
-
-        c3.metric(
-            "Rolling Current Mean",
-            format_value(
-                data.get("current_roll_mean"),
-                4,
-                " A"
-            )
-        )
-
-        c1, c2, c3 = st.columns(3)
-
-        c1.metric(
-            "Rolling Temperature Mean",
-            format_value(
-                data.get("temp_roll_mean"),
-                2,
-                " °C"
-            )
-        )
-
-        c2.metric(
-            "Cycle",
-            format_value(
-                data.get("cycle"), 0
-            )
-        )
-
-        c3.metric(
-            "Capacity",
-            format_value(
-                data.get("capacity"),
-                4,
-                " Ah"
-            )
-        )
-
-        feature_names = [
-
-            "current",
-            "temperature",
-            "current_roll_mean",
-            "temp_roll_mean",
-            "cycle",
-            "capacity"
-        ]
-
-        feature_values = [
-
-            data.get("raw_current"),
-            data.get("temperature"),
-            data.get("current_roll_mean"),
-            data.get("temp_roll_mean"),
-            data.get("cycle"),
-            data.get("capacity")
-        ]
-
-        feature_df = pd.DataFrame({
-
-            "Index": range(6),
-
-            "Feature": feature_names,
-
-            "Value": feature_values
-        })
-
-        st.dataframe(
-            feature_df,
-            width="stretch",
-            hide_index=True
-        )
-
-        feature_vector = [
-            format_value(value, 4)
-            for value in feature_values
-        ]
-
-        st.code(
-            "[" + ", ".join(feature_vector) + "]",
-            language="text"
-        )
-
-        st.caption(
-            "Negative raw current represents "
-            "discharge in the NASA dataset. "
-            "Rolling window: five samples."
-        )
-
-        # ==================================
-        # LIVE VOLTAGE GRAPH
-        # ==================================
-
-        st.subheader("Live Voltage Monitoring")
-
-        fig = go.Figure()
-
-        add_trace(
-            fig, df,
-            "voltage",
-            "Measured Voltage",
-            TEAL
-        )
-
-        add_trace(
-            fig, df,
-            "predicted_voltage",
-            "ECM Prediction",
-            BLUE,
-            "dash"
-        )
-
-        add_trace(
-            fig, df,
-            "hybrid_voltage",
-            "Hybrid Prediction",
-            PURPLE,
-            "dot"
-        )
-
-        style_chart(
-            fig,
-            "Voltage (V)",
-            400
-        )
-
-        st.plotly_chart(
-            fig,
-            width="stretch",
-            key="live_voltage_chart"
-        )
-
-        # ==================================
-        # LIVE RESIDUAL GRAPH
-        # ==================================
-
-        st.subheader("Live Anomaly Detection")
-
-        fig2 = go.Figure()
-
-        add_trace(
-            fig2, df,
-            "residual",
-            "Detection Residual",
-            TEAL
-        )
-
-        if "ecm_residual" in df.columns:
-
-            df["absolute_ecm_residual"] = (
-                pd.to_numeric(
-                    df["ecm_residual"],
-                    errors="coerce"
-                ).abs()
-            )
-
-            add_trace(
-                fig2, df,
-                "absolute_ecm_residual",
-                "Absolute ECM Residual",
-                BLUE,
-                "dot"
-            )
-
-        fig2.add_hline(
-            y=warning_threshold,
-            line_dash="dash",
-            line_color=YELLOW,
-            annotation_text="Warning Threshold"
-        )
-
-        fig2.add_hline(
-            y=fault_threshold,
-            line_dash="dash",
-            line_color=RED,
-            annotation_text="Anomaly Threshold"
-        )
-
-        style_chart(
-            fig2,
-            "Residual (V)",
-            400
-        )
-
-        st.plotly_chart(
-            fig2,
-            width="stretch",
-            key="live_residual_chart"
-        )
-
-        st.caption(
-            "Threshold lines represent the "
-            "latest received settings."
-        )
-
-        # ==================================
-        # ML CORRECTION TREND
-        # ==================================
-
-        st.subheader("ML Correction Trend")
-
-        fig3 = go.Figure()
-
-        add_trace(
-            fig3, df,
-            "ml_correction",
-            "ML Voltage Correction",
-            PURPLE
-        )
-
-        style_chart(
-            fig3,
-            "Correction (V)",
-            300
-        )
-
-        st.plotly_chart(
-            fig3,
-            width="stretch",
-            key="live_ml_correction"
-        )
-
-        # ==================================
-        # TEMPERATURE AND CURRENT FEATURES
-        # ==================================
-
-        left, right = st.columns(2)
-
+            st.warning('Unknown battery status.')
+        st.caption('Injected scenario is simulation ground truth, not an independently predicted fault class.')
+        if not dual:
+            st.info('Dual-path telemetry is not confirmed. Check firmware and MQTT field forwarding.')
+        left,right = st.columns(2)
         with left:
-
-            st.subheader(
-                "Temperature Features"
-            )
-
-            fig4 = go.Figure()
-
-            add_trace(
-                fig4, df,
-                "temperature",
-                "Instantaneous",
-                ORANGE
-            )
-
-            add_trace(
-                fig4, df,
-                "temp_roll_mean",
-                "Rolling Mean",
-                TEAL,
-                "dash"
-            )
-
-            style_chart(
-                fig4,
-                "Temperature (°C)",
-                320
-            )
-
-            st.plotly_chart(
-                fig4,
-                width="stretch",
-                key="live_temperature"
-            )
-
+            with st.container(border=True):
+                st.markdown('**Path 1 — Instantaneous detection**')
+                st.latex(r'e=|V_{meas}-V_{hybrid}|')
+                metrics([('Absolute Residual',format_value(residual,4,' V')),
+                         ('ECM Signed Residual',format_value(data.get('ecm_residual'),4,' V')),
+                         ('Warning Threshold',format_value(warning,4,' V')),
+                         ('Anomaly Threshold',format_value(fault,9,' V'))],2)
+                if residual is not None and warning is not None and fault is not None and 0 < warning < fault and residual >= 0:
+                    gmax = max(.4,residual*1.2,fault*1.2)
+                    barcolor = RED if residual > fault else YELLOW if residual >= warning else TEAL
+                    gauge = go.Figure(go.Indicator(mode='gauge+number',value=residual,
+                        number=dict(suffix=' V',valueformat='.4f'),gauge=dict(axis=dict(range=[0,gmax]),
+                        bar=dict(color=barcolor),steps=[dict(range=[0,warning],color='#134E4A'),
+                        dict(range=[warning,fault],color='#713F12'),dict(range=[fault,gmax],color='#7F1D1D')],
+                        threshold=dict(line=dict(color=RED,width=4),value=fault))))
+                    gauge.update_layout(template='plotly_dark',height=230,paper_bgcolor=PANEL,margin=dict(l=25,r=25,t=25,b=15))
+                    st.plotly_chart(gauge,width='stretch',key='live_residual_gauge')
+                    st.caption('Anomaly threshold exceeded' if residual > fault else 'Instantaneous warning threshold reached' if residual >= warning else 'Instantaneous thresholds not reached')
+                else:
+                    st.info('Waiting for valid instantaneous threshold telemetry.')
         with right:
-
-            st.subheader("Current Features")
-
-            fig5 = go.Figure()
-
-            add_trace(
-                fig5, df,
-                "raw_current",
-                "Raw Current",
-                BLUE
-            )
-
-            add_trace(
-                fig5, df,
-                "current_roll_mean",
-                "Rolling Mean",
-                PURPLE,
-                "dash"
-            )
-
-            style_chart(
-                fig5,
-                "Current (A)",
-                320
-            )
-
-            st.plotly_chart(
-                fig5,
-                width="stretch",
-                key="live_current"
-            )
-
-        # ==================================
-        # SOC AND EXECUTION TIME
-        # ==================================
-
-        left, right = st.columns(2)
-
+            with st.container(border=True):
+                st.markdown('**Path 2 — Persistent voltage deficit**')
+                st.latex(r'd=V_{hybrid}-V_{meas}')
+                metrics([('Voltage Deficit',format_value(deficit,4,' V')),
+                         ('Deficit Threshold',format_value(pthreshold,4,' V')),
+                         ('Warning Samples',format_value(pwarn,0)),('Anomaly Samples',format_value(pfault,0))],2)
+                if dual and all(v is not None for v in (count,pwarn,pfault,pthreshold)) and 0 < pwarn <= pfault and count >= 0:
+                    st.progress(max(0.,min(1.,count/pfault)),text=f'Consecutive qualifying samples: {count:.0f}/{pfault:.0f}')
+                    if count >= pfault:
+                        st.error('Persistent anomaly threshold reached')
+                    elif count >= pwarn:
+                        st.warning('Persistent warning threshold reached')
+                    else:
+                        st.info('Accumulating evidence' if count > 0 else 'No persistent deficit')
+                else:
+                    st.info('Waiting for persistence telemetry.')
+                st.caption('Counter advances only while signed deficit exceeds the reported threshold.')
+        st.caption('Warning and persistence thresholds are provisional demo settings. The instantaneous anomaly threshold comes from the trained model calibration when the latest firmware is used; integrated hybrid performance is not yet validated.')
+        st.subheader('Real-Time ML Feature Extraction')
+        expected = ['current','temperature','soc','ecm_pred','v_rc']
+        schema = data.get('feature_schema')
+        vector = data.get('ml_features')
+        if schema == ','.join(expected) and number(data.get('ml_feature_count')) == 5 and isinstance(vector,(list,tuple)) and len(vector)==5:
+            units = ['A','°C','fraction','V','V']
+            labels = ['Raw Current','Temperature','SOC Fraction','ECM Prediction','RC Voltage']
+            metrics([(label,format_value(value,6,' '+unit)) for label,value,unit in zip(labels,vector,units)],5)
+            st.dataframe(pd.DataFrame({'Index':range(5),'Feature':expected,'Value':vector,'Unit':units}),width='stretch',hide_index=True)
+            st.code('['+', '.join(format_value(v,6) for v in vector)+']',language='text')
+            st.caption('Exact transmitted feature order. Negative raw current denotes discharge; SOC is a fraction, not percent.')
+        else:
+            st.warning('Five-feature vector not confirmed in incoming telemetry. No inferred vector is presented as actual model input.')
+        st.subheader('Live Voltage Monitoring')
+        if 'ecm_voltage' not in df and 'predicted_voltage' in df:
+            df['ecm_voltage'] = df['predicted_voltage']
+        chart(df,[('voltage','Measured Voltage',TEAL,'solid'),('ecm_voltage','ECM Prediction',BLUE,'dash'),('hybrid_voltage','Hybrid Prediction',PURPLE,'dot')],'Voltage (V)','live_voltage_chart',height=400)
+        st.subheader('Instantaneous Anomaly Detection History')
+        if 'ecm_residual' in df:
+            df['absolute_ecm_residual'] = pd.to_numeric(df['ecm_residual'],errors='coerce').abs()
+        chart(df,[('residual','Absolute Hybrid Residual',TEAL,'solid'),('absolute_ecm_residual','Absolute ECM Residual',BLUE,'dot')],'Residual (V)','live_residual_chart',[(warning,'Warning',YELLOW),(fault,'Anomaly',RED)],400)
+        st.subheader('Persistent Detection History')
+        left,right = st.columns(2)
         with left:
-
-            st.subheader("SOC Trend")
-
-            fig6 = go.Figure()
-
-            add_trace(
-                fig6, df,
-                "soc",
-                "State of Charge",
-                TEAL
-            )
-
-            style_chart(
-                fig6,
-                "SOC (%)",
-                320
-            )
-
-            st.plotly_chart(
-                fig6,
-                width="stretch",
-                key="live_soc"
-            )
-
+            chart(df,[('voltage_deficit','Signed Voltage Deficit',TEAL,'solid')],'Deficit (V)','live_deficit',[(pthreshold,'Deficit Threshold',YELLOW)])
         with right:
-
-            st.subheader(
-                "Model Execution Time"
-            )
-
-            fig7 = go.Figure()
-
-            add_trace(
-                fig7, df,
-                "inference_time_us",
-                "Reported Execution Time",
-                PURPLE
-            )
-
-            style_chart(
-                fig7,
-                "Execution Time (µs)",
-                320
-            )
-
-            st.plotly_chart(
-                fig7,
-                width="stretch",
-                key="live_execution_time"
-            )
-
-            if ml_ready is not True:
-
-                st.caption(
-                    "Currently measures the "
-                    "placeholder function, not "
-                    "trained ML inference."
-                )
-
-        # ==================================
-        # RAW TELEMETRY AND EXPORT
-        # ==================================
-
-        with st.expander(
-            "Raw ESP32 Telemetry"
-        ):
-
-            st.dataframe(
-                df.tail(20),
-                width="stretch",
-                hide_index=True
-            )
-
+            chart(df,[('persistent_count','Consecutive Samples',PURPLE,'solid')],'Samples','live_persistence',[(pwarn,'Warning',YELLOW),(pfault,'Anomaly',RED)])
+        st.caption('Threshold lines show latest received settings. Charts show the latest simulation run.')
+        st.subheader('ML Correction Trend')
+        chart(df,[('ml_correction','ML Voltage Correction',PURPLE,'solid')],'Correction (V)','live_ml_correction',height=300)
+        left,right = st.columns(2)
+        with left:
+            st.subheader('Temperature Trends')
+            chart(df,[('temperature','Instantaneous',ORANGE,'solid'),('temp_roll_mean','Rolling Mean (diagnostic)',TEAL,'dash')],'Temperature (°C)','live_temperature',height=320)
+        with right:
+            st.subheader('Current Trends')
+            chart(df,[('raw_current','Raw Current',BLUE,'solid'),('current_roll_mean','Rolling Mean (diagnostic)',PURPLE,'dash')],'Current (A)','live_current',height=320)
+        st.caption('Rolling means, cycle and capacity are legacy diagnostic telemetry, not inputs to the current five-feature model.')
+        left,right = st.columns(2)
+        with left:
+            st.subheader('SOC Trend')
+            chart(df,[('soc','State of Charge',TEAL,'solid')],'SOC (%)','live_soc',height=320)
+        with right:
+            st.subheader('Model Execution Time')
+            chart(df,[('inference_time_us','Reported Execution Time',PURPLE,'solid')],'Execution Time (µs)','live_execution_time',height=320)
+        with st.expander('Raw ESP32 Telemetry'):
+            st.dataframe(full_df.tail(20),width='stretch',hide_index=True)
             st.json(data)
-
-        st.download_button(
-
-            label="Download Telemetry CSV",
-
-            data=df.to_csv(
-                index=False
-            ).encode("utf-8"),
-
-            file_name=(
-                "batteryguard_live_telemetry.csv"
-            ),
-
-            mime="text/csv",
-
-            width="stretch",
-
-            key="download_live_telemetry"
-        )
-
+        st.download_button('Download Telemetry CSV',data=full_df.to_csv(index=False).encode('utf-8'),file_name='batteryguard_live_telemetry.csv',mime='text/csv',width='stretch',key='download_live_telemetry')
     live_dashboard()
